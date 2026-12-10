@@ -22,14 +22,23 @@ export async function createImageTable() {
 }
 
 // ---------------- ADD IMAGE ----------------
-export async function addImage(collection_id: string, image_url: string, public_id: string) {
+/**
+ * Owner-scoped insert: the row is created only if the collection's album belongs to userId
+ * (the authenticated user from req.auth, never a client-supplied id). The ownership check and the
+ * INSERT are one statement, so a collection deleted between a separate check and the insert cannot
+ * receive the image. Returns undefined when the collection is missing or not owned.
+ */
+export async function addImage(collection_id: string, userId: string, image_url: string, public_id: string) {
   const [newImage] = (await sql`
     INSERT INTO Image (collection_id, image_url, public_id)
-    VALUES (${collection_id}, ${image_url}, ${public_id})
+    SELECT c.id, ${image_url}::text, ${public_id}::text
+    FROM Collection c
+    JOIN Album a ON a.id = c.album_id
+    WHERE c.id = ${collection_id} AND a.user_id = ${userId}
     RETURNING *;
   `) as Image[];
 
-  console.log(`✅ Image added to collection ${collection_id}`);
+  if (newImage) console.log(`✅ Image added to collection ${collection_id}`);
   return newImage;
 }
 
@@ -58,7 +67,21 @@ export async function getImageById(id: string, userId: string) {
 }
 
 // ---------------- DELETE IMAGE ----------------
-export async function deleteImage(id: string) {
-  await sql`DELETE FROM Image WHERE id = ${id};`;
-  console.log(`🗑️ Image ${id} deleted`);
+/**
+ * Owner-scoped delete (F5): removes the image only if its album belongs to userId, in the same statement.
+ * Returns the removed row's id and public_id, or null when nothing matched (missing or not owned:
+ * callers must treat both the same, as 404).
+ */
+export async function deleteImage(id: string, userId: string): Promise<{ id: string; public_id: string } | null> {
+  const rows = (await sql`
+    DELETE FROM Image
+    WHERE id = ${id}
+      AND collection_id IN (
+        SELECT c.id FROM Collection c JOIN Album a ON a.id = c.album_id WHERE a.user_id = ${userId}
+      )
+    RETURNING id, public_id;
+  `) as { id: string; public_id: string }[];
+  const removed = rows[0] ?? null;
+  if (removed) console.log(`🗑️ Image ${id} deleted`);
+  return removed;
 }

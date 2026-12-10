@@ -25,13 +25,28 @@ export async function createCollectionTable() {
   console.log("✅ Table 'Collection' ready");
 }
 
-export async function insertCollection(albumId: string, name: string, description?: string, beginDate?: string, endDate?: string) {
-  await sql`
+/**
+ * Owner-scoped insert: the collection is created only if the album belongs to userId (the authenticated
+ * user from req.auth, never a client-supplied id), in a single statement. Returns the new row, or
+ * undefined when the album is missing or not owned.
+ */
+export async function insertCollection(
+  albumId: string,
+  userId: string,
+  name: string,
+  description?: string,
+  beginDate?: string,
+  endDate?: string
+) {
+  const [created] = (await sql`
     INSERT INTO Collection (album_id, name, description, begin_date, end_date)
-    VALUES (${albumId}, ${name}, ${description ?? null}, ${beginDate ?? null}, ${endDate ?? null})
+    SELECT a.id, ${name}::text, ${description ?? null}::text, ${beginDate ?? null}::date, ${endDate ?? null}::date
+    FROM Album a
+    WHERE a.id = ${albumId} AND a.user_id = ${userId}
     RETURNING *;
-  `;
-  console.log(`✅ Collection '${name}' created in album ${albumId}`);
+  `) as Collection[];
+  if (created) console.log(`✅ Collection '${name}' created in album ${albumId}`);
+  return created;
 }
 
 /** Returns the collection only if its album belongs to userId. */

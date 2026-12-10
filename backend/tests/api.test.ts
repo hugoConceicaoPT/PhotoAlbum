@@ -24,7 +24,7 @@ const ERROR_SHAPE = { error: expect.any(String) };
 beforeEach(() => vi.clearAllMocks());
 
 describe("authentication (401)", () => {
-  const routes: Array<[string, string]> = [
+  const routes: Array<["get" | "post" | "put" | "delete", string]> = [
     ["get", "/albums"],
     ["get", `/albums/user/${ALICE}`],
     ["post", "/albums"],
@@ -42,13 +42,13 @@ describe("authentication (401)", () => {
   ];
 
   it.each(routes)("%s %s without token -> 401", async (method, path) => {
-    const res = await (request(app) as any)[method](path);
+    const res = await request(app)[method](path);
     expect(res.status).toBe(401);
     expect(res.body).toEqual(ERROR_SHAPE);
   });
 
   it.each(routes)("%s %s with invalid token -> 401", async (method, path) => {
-    const res = await (request(app) as any)[method](path).set("Authorization", "Bearer garbage");
+    const res = await request(app)[method](path).set("Authorization", "Bearer garbage");
     expect(res.status).toBe(401);
     expect(res.body).toEqual({ error: "Invalid or expired token" });
   });

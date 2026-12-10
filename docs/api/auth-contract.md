@@ -39,7 +39,7 @@ All errors: `{ "error": "<message>" }`. Messages are generic and safe to display
 | 403 | Only on the legacy `/user/:userId` routes when `userId` is not the caller |
 | 404 | Resource does not exist OR belongs to another user (indistinguishable on purpose); also non-UUID ids |
 | 409 | `POST /albums`: the user's profile row has not been synced to the DB yet (retry in a few seconds) |
-| 413 | JSON body over 100 kb, or an uploaded file over 10 MB |
+| 413 | JSON body over 100 kb, an uploaded file over 10 MiB, or an upload request over 10 x 10 MiB + 64 KiB (see `image-processing.md`) |
 | 429 | Rate limited. Respect the `RateLimit-*` / `Retry-After` headers |
 | 500 | Unexpected server error |
 
@@ -71,7 +71,7 @@ Ids are UUID strings. Response bodies are otherwise unchanged from before.
 | Method and path | Change | Notes |
 |---|---|---|
 | `GET /images/collection/:collectionId` | changed | 404 if the collection is not yours. |
-| `POST /images/upload/:collectionId` | changed | multipart field `images`, up to 10 files, each up to 10 MB, content type must be `image/jpeg`, `image/png`, `image/webp` or `image/gif` (else 400). Stricter rate limit (30 / 15 min / user). 404 if the collection is not yours. |
+| `POST /images/upload/:collectionId` | changed | multipart field `images` (the only accepted field, no text fields), up to 10 files, each up to 10 MiB; JPEG, PNG, WebP or GIF only, validated by content, at most 8,000 px per side and 40 megapixels. Rejections: 413 `Request too large` (whole request over the aggregate limit), 413 `File too large`, 400 `Invalid upload` (form shape: too many files or parts, text fields, wrong field name, disallowed declared type or extension, malformed multipart), 400 `Invalid image file` (content: type mismatch, unsupported format, truncated, malformed, too large in pixels), 400 `No image files provided`. Files are re-encoded without metadata before they leave the server. Stricter rate limit (30 / 15 min / user). 404 if the collection is not yours. Full details: `image-processing.md`. |
 | `DELETE /images/:id` | changed | 404 if not yours. |
 
 ### Other
@@ -96,6 +96,8 @@ Allowlist from `CORS_ALLOWED_ORIGINS` (exact origins, comma separated). The fron
 | Upload requests, per user | 30 |
 
 ## 7. Terms consent (added 2026-11-15)
+
+> Updated: multiple document types (Terms and Privacy), history and the final contract are in `consent.md`. The terms-only fields below remain valid and unchanged; the storage description below is superseded by migration `006_consent_documents`.
 
 Server-side record that the authenticated user accepted a version of the terms. Both endpoints require the Bearer token (section 1). The user is derived ONLY from the verified token; a user id in the body or query is ignored, so one user can never read or write another user's consent.
 

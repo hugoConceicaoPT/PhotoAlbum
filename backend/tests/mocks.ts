@@ -27,7 +27,9 @@ export const collectionModel = {
   getCollectionById: vi.fn(async (id: string, u: string) => collections.find((c) => c.id === id && collOwner(c) === u) ?? null),
   getCollectionsByAlbumId: vi.fn(async (id: string, u: string) => collections.filter((c) => c.album_id === id && collOwner(c) === u)),
   getCollectionsByUserId: vi.fn(async (u: string) => collections.filter((c) => collOwner(c) === u)),
-  insertCollection: vi.fn(async () => undefined),
+  // Mirrors the owner-scoped INSERT ... SELECT: nothing is created unless the album belongs to the user.
+  insertCollection: vi.fn(async (albumId: string, u: string, name: string) =>
+    albumOwner(albumId) === u ? { id: "new-collection", album_id: albumId, name } : undefined),
   updateCollection: vi.fn(async (id: string, u: string, f: object) => {
     const c = collections.find((x) => x.id === id && collOwner(x) === u);
     return c ? { ...c, ...f } : undefined;
@@ -37,7 +39,12 @@ export const collectionModel = {
 
 export const imageModel = {
   addImage: vi.fn(),
-  deleteImage: vi.fn(async () => undefined),
+  // Mirrors the owner-scoped DELETE ... RETURNING: null unless the image's album belongs to the user.
+  deleteImage: vi.fn(async (id: string, u: string) => {
+    const i = images.find((x) => x.id === id);
+    const c = collections.find((x) => x.id === i?.collection_id);
+    return i && c && collOwner(c) === u ? { id: i.id, public_id: i.public_id } : null;
+  }),
   getImagesByCollectionId: vi.fn(async (cid: string, u: string) =>
     images.filter((i) => i.collection_id === cid && collections.some((c) => c.id === cid && collOwner(c) === u))),
   getImageById: vi.fn(async (id: string, u: string) => {

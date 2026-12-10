@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import { createApp } from "./app.js";
-import { loadConfig } from "./config/env.js";
+import { loadConfig, trustProxyWarning } from "./config/env.js";
 import { createStackTokenVerifier } from "./lib/stackAuth.js";
 
 const config = loadConfig();
@@ -15,6 +15,9 @@ if (!config.stackProjectId) {
 if (config.allowedOrigins.length === 0) {
   console.warn("CORS_ALLOWED_ORIGINS is empty: browsers on other origins will be blocked.");
 }
+
+const proxyWarning = trustProxyWarning(config);
+if (proxyWarning) console.warn(`WARNING: ${proxyWarning}`);
 
 const verify = createStackTokenVerifier({ projectId: config.stackProjectId, apiUrl: config.stackApiUrl });
 const isDev = process.env.NODE_ENV === "development";
@@ -34,11 +37,7 @@ const app = createApp(config, verify, (a) => {
   });
 });
 
-if (isDev) {
-  import("./migrations/migrate.js").then(() => {
-    console.log("✅ Dev database ready");
-  }).catch(console.error);
-}
+// Schema changes are NEVER applied on startup (decision 10): the owner runs `npm run migrate` explicitly.
 
 app.listen(port, () => {
   console.log(`Server running on http://localhost:${port}`);

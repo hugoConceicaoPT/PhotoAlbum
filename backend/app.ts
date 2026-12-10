@@ -7,10 +7,13 @@ import { createConsentRouter } from "./routes/consentRoute.js";
 import { requireAuth } from "./middleware/auth.js";
 import {
   authFailureLimiter,
+  consentWriteLimiter,
   corsMiddleware,
   errorHandler,
   generalLimiter,
+  readLimiter,
   securityHeaders,
+  summariesLimiter,
   writeLimiter,
 } from "./middleware/security.js";
 import type { AppConfig } from "./config/env.js";
@@ -49,17 +52,31 @@ export function createApp(
   // Everything below requires a verified Stack Auth access token (checked exactly once per request).
   const protect = [authFailureLimiter(config), requireAuth(verify)];
 
+  // ONE instance per class, shared by every route in the class, so the budget is per user across routes
+  // (not per route). Each instance keeps its own in-memory counters (per replica).
+  const read = readLimiter(config);
+  const write = writeLimiter(config);
+
   // /albums/summaries must be matched before the generic album routes.
   const albums = Router();
-  albums.use("/summaries", createAlbumSummariesRouter(config, urlSigner));
-  albums.use(json, albumRoutes);
+  // Per-user limiters (verified user id, fail closed) sit right after `protect`. /albums/summaries has its own,
+  // stricter limiter and is NOT counted against the general read limiter.
+  albums.use("/summaries", summariesLimiter(config), createAlbumSummariesRouter(config, urlSigner));
+  albums.use(read, write, json, albumRoutes);
   app.use("/albums", ...protect, albums);
 
-  app.use("/collections", ...protect, json, collectionRoutes);
-  // Consent: GET is a read; POST gets the per-user write limiter (reads are skipped by it).
-  app.use("/me/consent", ...protect, writeLimiter(config), json, createConsentRouter(config.termsVersion));
-  // Images: multipart uploads (multer) and no JSON bodies; the upload limiter lives in the image router.
-  app.use("/images", ...protect, createImageRouter(config, urlSigner));
+  app.use("/collections", ...protect, read, write, json, collectionRoutes);
+  // Consent: GET counts as a read (600); POST has its own stricter per-user limiter (20).
+  app.use(
+    "/me/consent",
+    ...protect,
+    read,
+    consentWriteLimiter(config),
+    json,
+    createConsentRouter({ terms: config.termsVersion, privacy: config.privacyVersion })
+  );
+  // Images: multipart uploads (multer) and no JSON bodies; the per-user read, upload and write limiters live in the image router.
+  app.use("/images", ...protect, createImageRouter(config, urlSigner, { read, write }));
 
   mountExtra?.(app);
 

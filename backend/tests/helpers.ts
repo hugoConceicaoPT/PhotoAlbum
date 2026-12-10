@@ -26,6 +26,10 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       authFailure: { windowMs: 60_000, limit: 1000 },
       upload: { windowMs: 60_000, limit: 1000 },
       write: { windowMs: 60_000, limit: 1000 },
+      summaries: { windowMs: 60_000, limit: 1000 },
+      read: { windowMs: 60_000, limit: 1000 },
+      consentWrite: { windowMs: 60_000, limit: 1000 },
+      uploadFiles: { windowMs: 60_000, limit: 1000 },
     },
     ...overrides,
   };

@@ -1,5 +1,4 @@
-import { Router, type Request, type Response } from "express";
-import multer from "multer";
+import { Router, type Request, type RequestHandler, type Response } from "express";
 import { v2 as cloudinary } from "cloudinary";
 import { addImage, deleteImage, getImageById, getImagesByCollectionId, type Image } from "../models/image.js";
 import { getCollectionById } from "../models/collection.js";
@@ -7,11 +6,16 @@ import fs from "fs/promises";
 import { currentUserId } from "../middleware/auth.js";
 import { isUuid } from "../lib/validation.js";
 import type { AppConfig } from "../config/env.js";
-import { uploadLimiter } from "../middleware/security.js";
-import { hasImageSignature } from "../lib/imageSignature.js";
+import { readLimiter, uploadFileBudget, uploadLimiter, writeLimiter } from "../middleware/security.js";
 import type { ImageUrlSigner } from "../lib/imageUrlSigner.js";
-
-const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+import { ImageRejectedError, processImage } from "../imageProcessing/index.js";
+import {
+  MAX_UPLOAD_FILES,
+  UPLOAD_FIELD_NAME,
+  createUploadParser,
+  mapUploadError,
+  requestSizeGuard,
+} from "../middleware/uploadLimits.js";
 
 // Cloudinary config (from .env)
 cloudinary.config({
@@ -24,21 +28,21 @@ cloudinary.config({
  * Mounted at /images behind requireAuth (see app.ts). The upload route carries its own
  * per-user rate limiter, placed before multer so rejected requests never write temp files.
  */
-export function createImageRouter(config: AppConfig, signer: ImageUrlSigner) {
+export function createImageRouter(
+  config: AppConfig,
+  signer: ImageUrlSigner,
+  // Shared per-user read/write limiters from app.ts (one counter per class across all routes).
+  limiters: { read?: RequestHandler; write?: RequestHandler } = {}
+) {
   const router = Router();
+  const read = limiters.read ?? readLimiter(config);
+  const write = limiters.write ?? writeLimiter(config);
 
-  const upload = multer({
-    dest: "uploads/", // temporary local storage; files are always removed by the handler
-    limits: { fileSize: config.maxUploadBytes, files: 10 },
-    fileFilter: (_req, file, cb) => {
-      // First gate: client-declared type. The content is verified after the file is on disk.
-      if (ALLOWED_MIME.has(file.mimetype)) cb(null, true);
-      else cb(new multer.MulterError("LIMIT_UNEXPECTED_FILE", file.fieldname));
-    },
-  });
+  // Approved Multer limits (decision 7), temporary disk files, early client-value gates. See middleware/uploadLimits.ts.
+  const upload = createUploadParser(config.maxUploadBytes);
 
   // ---------------- GET IMAGES BY COLLECTION ----------------
-  router.get("/collection/:collectionId", async (req: Request, res: Response) => {
+  router.get("/collection/:collectionId", read, async (req: Request, res: Response) => {
     try {
       const { collectionId } = req.params;
       if (!isUuid(collectionId)) return res.status(404).json({ error: "Collection not found" });
@@ -72,19 +76,27 @@ export function createImageRouter(config: AppConfig, signer: ImageUrlSigner) {
   router.post(
     "/upload/:collectionId",
     uploadLimiter(config),
-    upload.array("images", 10), // accept up to 10 images at once
+    requestSizeGuard(config.maxUploadBytes), // aggregate size cap before Multer reads anything
+    upload.array(UPLOAD_FIELD_NAME, MAX_UPLOAD_FILES), // field name must be exactly "images"
+    mapUploadError, // multipart parse failures -> 400 (not 500)
+    uploadFileBudget(config), // per-user file budget, counted after multer; removes temp files when over budget
     async (req: Request, res: Response) => {
       const files = (req.files ?? []) as Express.Multer.File[];
-      const outcome = await handleUpload(req, files);
-      // Temp files are removed BEFORE the response is sent, on every exit path.
-      await Promise.all(files.map((f) => fs.unlink(f.path).catch(() => undefined)));
+      const sanitizedPaths: string[] = []; // sanitized copies written by this request (also temporary)
+      let outcome: Outcome;
+      try {
+        outcome = await handleUpload(req, files, sanitizedPaths);
+      } finally {
+        // Every temp file is removed BEFORE the response is sent, on every exit path.
+        await Promise.all([...files.map((f) => f.path), ...sanitizedPaths].map((p) => fs.unlink(p).catch(() => undefined)));
+      }
       return res.status(outcome.status).json(outcome.body);
     }
   );
 
   type Outcome = { status: number; body: object };
 
-  async function handleUpload(req: Request, files: Express.Multer.File[]): Promise<Outcome> {
+  async function handleUpload(req: Request, files: Express.Multer.File[], sanitizedPaths: string[]): Promise<Outcome> {
     try {
       const { collectionId } = req.params;
       if (!isUuid(collectionId)) return { status: 404, body: { error: "Collection not found" } };
@@ -94,24 +106,41 @@ export function createImageRouter(config: AppConfig, signer: ImageUrlSigner) {
       const collection = await getCollectionById(collectionId, currentUserId(req));
       if (!collection) return { status: 404, body: { error: "Collection not found" } };
 
-      // Content check on the temp files (first bytes only) BEFORE anything is sent to storage.
+      // Validate and sanitize EVERY file (magic bytes vs declared MIME, dimension limits, full decode and
+      // re-encode without metadata) BEFORE anything leaves this server. One file at a time, so at most one
+      // image is decoded by this request. The sanitized bytes, not the client's bytes, are what is uploaded.
+      // The temp name uses only the multer-generated name plus the extension of the DETECTED type.
       for (const file of files) {
-        if (!(await hasImageSignature(file.path))) {
-          return { status: 400, body: { error: "Invalid image file" } };
+        let processed;
+        try {
+          processed = await processImage(file.path, {
+            variants: ["original"],
+            declaredMime: file.mimetype,
+            clientFilename: file.originalname,
+          });
+        } catch (err) {
+          if (err instanceof ImageRejectedError) return { status: 400, body: { error: "Invalid image file" } };
+          throw err;
         }
+        const original = processed.original;
+        if (!original) throw new Error("image pipeline returned no original");
+        const sanitizedPath = `${file.path}.sanitized.${original.extension}`;
+        sanitizedPaths.push(sanitizedPath);
+        await fs.writeFile(sanitizedPath, original.data);
       }
 
       const folderName = `collections/${collection.name.replace(/\s+/g, "_")}`;
       const uploadedImages: Image[] = [];
 
-      // Upload each file sequentially
-      for (const file of files) {
-        const uploadResult = await cloudinary.uploader.upload(file.path, {
+      // Upload each sanitized file sequentially
+      for (const sanitizedPath of sanitizedPaths) {
+        const uploadResult = await cloudinary.uploader.upload(sanitizedPath, {
           folder: folderName,
           type: "authenticated",
         });
 
-        const newImage = await addImage(collectionId, uploadResult.secure_url, uploadResult.public_id);
+        // Owner comes from the verified identity only; the insert re-checks ownership in SQL.
+        const newImage = await addImage(collectionId, currentUserId(req), uploadResult.secure_url, uploadResult.public_id);
         if (!newImage) return { status: 400, body: { error: "Problem inserting image on database" } };
         uploadedImages.push(newImage);
       }
@@ -130,12 +159,14 @@ export function createImageRouter(config: AppConfig, signer: ImageUrlSigner) {
   }
 
   // ---------------- DELETE IMAGE ----------------
-  router.delete("/:id", async (req: Request, res: Response) => {
+  router.delete("/:id", write, async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
       if (!isUuid(id)) return res.status(404).json({ error: "Image not found" });
 
-      const image = await getImageById(id, currentUserId(req));
+      const userId = currentUserId(req);
+      // Route-level ownership check (kept as an additional protection; deleteImage re-checks in SQL).
+      const image = await getImageById(id, userId);
       if (!image) return res.status(404).json({ error: "Image not found" });
 
       const { public_id } = image;
@@ -158,7 +189,8 @@ export function createImageRouter(config: AppConfig, signer: ImageUrlSigner) {
       }
 
       // Delete from DB
-      await deleteImage(id);
+      // Owner-scoped in SQL (id AND authenticated owner). null = no longer exists / not owned.
+      if (!(await deleteImage(id, userId))) return res.status(404).json({ error: "Image not found" });
 
       return res.json({ message: "✅ Image deleted successfully" });
     } catch (err) {

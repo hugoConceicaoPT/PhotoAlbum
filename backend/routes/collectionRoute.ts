@@ -83,15 +83,20 @@ router.post("/", async (req: Request, res: Response) => {
     if (!isUuid(albumId) || !fields || !fields.name) {
       return res.status(400).json({ error: "Invalid or missing album_id or name" });
     }
-    if (!(await isAlbumOwnedBy(albumId, currentUserId(req)))) return notFound(res, "Album");
+    const userId = currentUserId(req);
+    // Route-level ownership check (kept as an additional protection; insertCollection re-checks in SQL).
+    if (!(await isAlbumOwnedBy(albumId, userId))) return notFound(res, "Album");
 
     const created = await insertCollection(
       albumId,
+      userId,
       fields.name,
       fields.description ?? undefined,
       fields.beginDate ?? undefined,
       fields.endDate ?? undefined
     );
+    // Undefined only if the album vanished or changed owner after the check above.
+    if (!created) return notFound(res, "Album");
     return res.status(201).json(created);
   } catch (err) {
     console.error(err);

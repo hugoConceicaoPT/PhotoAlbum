@@ -38,3 +38,6 @@ Thumbs.db
 
 # --- Local development reports (not for the shared repository) ---
 docs/end-of-day-report-2026-11-15.md
+
+# --- Figwright (Figma MCP) local snapshots and exports ---
+.figwright/

@@ -8,12 +8,15 @@
     "build": "tsc",
     "lint": "eslint .",
     "test": "vitest run",
-    "dev": "npx tsc && nodemon dist/server.js"
+    "dev": "npx tsc && nodemon dist/server.js",
+    "migrate": "tsc && node dist/migrations/run.js",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/multer": "^2.0.0",
@@ -21,10 +24,12 @@
     "@types/pg": "^8.15.5",
     "@types/supertest": "^7.2.1",
     "eslint": "^9.39.1",
+    "globals": "^17.14.0",
     "nodemon": "^3.1.10",
     "supertest": "^7.3.2",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.2",
+    "typescript-eslint": "^8.73.0",
     "vitest": "^5.1.0"
   },
   "dependencies": {
@@ -37,6 +42,9 @@
     "helmet": "^8.3.0",
     "jose": "^5.10.0",
     "multer": "^2.5.0",
-    "pg": "^8.16.3"
+    "oci-common": "2.145.0",
+    "oci-objectstorage": "2.145.0",
+    "pg": "^8.16.3",
+    "sharp": "^0.35.5"
   }
 }

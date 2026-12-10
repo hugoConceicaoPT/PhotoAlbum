@@ -3,8 +3,9 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import type { NextFunction, Request, Response } from "express";
 import type { AppConfig } from "../config/env.js";
+import { createFileBudgetLimiter, createUserLimiter, isRead, isWrite, tooManyRequests } from "./userRateLimit.js";
 
-const tooMany = { error: "Too many requests, please try again later" };
+const tooMany = tooManyRequests;
 
 export const securityHeaders = () => helmet();
 
@@ -39,29 +40,39 @@ export function authFailureLimiter(cfg: AppConfig) {
   });
 }
 
-/** Per-user limiter for uploads. Place AFTER requireAuth so req.auth is set. */
+/**
+ * Per-user limiters (owner decision 6). They key on the verified req.auth.userId and fail closed when it is
+ * missing (see userRateLimit.ts). Place them AFTER requireAuth. In-memory, per replica.
+ */
+
+/** Uploads: request count per user. Before multer, so rejected requests never write temp files. */
 export function uploadLimiter(cfg: AppConfig) {
-  return rateLimit({
-    ...cfg.rateLimits.upload,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: tooMany,
-    keyGenerator: (req: Request) => req.auth?.userId ?? "anonymous",
-    validate: { keyGeneratorIpFallback: false },
-  });
+  return createUserLimiter(cfg.rateLimits.upload);
 }
 
-/** Per-user limiter for write routes (reads skipped). Place AFTER requireAuth so req.auth is set. */
+/** Uploads: file budget per user (counts files, not requests). Place AFTER multer. */
+export function uploadFileBudget(cfg: AppConfig) {
+  return createFileBudgetLimiter(cfg.rateLimits.uploadFiles);
+}
+
+/** Write routes (POST/PUT/DELETE; reads skipped). */
 export function writeLimiter(cfg: AppConfig) {
-  return rateLimit({
-    ...cfg.rateLimits.write,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: tooMany,
-    skip: (req: Request) => req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS",
-    keyGenerator: (req: Request) => req.auth?.userId ?? "anonymous",
-    validate: { keyGeneratorIpFallback: false },
-  });
+  return createUserLimiter({ ...cfg.rateLimits.write, skip: (req) => !isWrite(req) });
+}
+
+/** GET /albums/summaries (heavy query). */
+export function summariesLimiter(cfg: AppConfig) {
+  return createUserLimiter({ ...cfg.rateLimits.summaries, skip: (req) => !isRead(req) });
+}
+
+/** All other authenticated reads (GET/HEAD). */
+export function readLimiter(cfg: AppConfig) {
+  return createUserLimiter({ ...cfg.rateLimits.read, skip: (req) => !isRead(req) });
+}
+
+/** POST /me/consent (and other non-read methods on that router). */
+export function consentWriteLimiter(cfg: AppConfig) {
+  return createUserLimiter({ ...cfg.rateLimits.consentWrite, skip: (req) => !isWrite(req) });
 }
 
 /** Final error handler: consistent { error } shape, no internal details. */
@@ -73,6 +84,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     if (e.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "File too large" });
     return res.status(400).json({ error: "Invalid upload" });
   }
+  // Other body-parser / http-errors client errors (bad gzip body, unsupported content encoding or charset,
+  // aborted or size-mismatched request, ...) carry a 4xx status. Only 400 and 415 are mapped, with a fixed
+  // message: the error's own message, type and stack are never sent to the client.
+  if (e?.status === 415) return res.status(415).json({ error: "Unsupported content encoding or media type" });
+  if (e?.status === 400) return res.status(400).json({ error: "Bad request" });
   console.error(err);
   return res.status(500).json({ error: "Internal server error" });
 }

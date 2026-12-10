@@ -1,11 +1,119 @@
-
 {
   "permissions": {
     "defaultMode": "default",
+    "allow": [
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git log)",
+      "Bash(git log *)",
+      "Bash(git branch --show-current)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx tsc -p tsconfig.app.json --noEmit)",
+      "Bash(npx eslint .)",
+      "Bash(npx vitest run)",
+      "Bash(npx vitest run *)",
+      "Bash(npm run lint)",
+      "Bash(npm test)",
+      "Bash(npm run build)",
+      "Bash(npm ls)",
+      "Bash(npm ls *)",
+      "Bash(npm audit)",
+      "Bash(npm audit --omit=dev)"
+    ],
     "deny": [
       "Read(./.env)",
       "Read(./secrets/**)",
-      "Read(./**/.env)"
+      "Read(./**/.env)",
+      "Read(./.env.local)",
+      "Read(./**/.env.local)",
+      "Read(./.env.development)",
+      "Read(./**/.env.development)",
+      "Read(./.env.production)",
+      "Read(./**/.env.production)",
+      "Read(./.env.test)",
+      "Read(./**/.env.test)",
+      "Read(./.env.staging)",
+      "Read(./**/.env.staging)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git reset *)",
+      "Bash(git rebase *)",
+      "Bash(git cherry-pick *)",
+      "Bash(git revert *)",
+      "Bash(git clean *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git restore *)",
+      "Bash(git stash *)",
+      "Bash(git merge *)",
+      "Bash(git pull *)",
+      "Bash(git branch -D *)",
+      "Bash(git branch -d *)",
+      "Bash(git branch --delete *)",
+      "Bash(kubectl *)",
+      "Bash(helm *)",
+      "Bash(kustomize *)",
+      "Bash(oci *)",
+      "Bash(terraform *)",
+      "Bash(docker push *)",
+      "Bash(gh workflow *)",
+      "Bash(gh release *)",
+      "Bash(npm audit fix *)",
+      "PowerShell(git add *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git push *)",
+      "PowerShell(git reset *)",
+      "PowerShell(git rebase *)",
+      "PowerShell(git cherry-pick *)",
+      "PowerShell(git revert *)",
+      "PowerShell(git clean *)",
+      "PowerShell(git checkout *)",
+      "PowerShell(git switch *)",
+      "PowerShell(git restore *)",
+      "PowerShell(git stash *)",
+      "PowerShell(git merge *)",
+      "PowerShell(git pull *)",
+      "PowerShell(git branch -D *)",
+      "PowerShell(git branch -d *)",
+      "PowerShell(git branch --delete *)",
+      "PowerShell(kubectl *)",
+      "PowerShell(helm *)",
+      "PowerShell(kustomize *)",
+      "PowerShell(oci *)",
+      "PowerShell(terraform *)",
+      "PowerShell(docker push *)",
+      "PowerShell(gh workflow *)",
+      "PowerShell(gh release *)",
+      "PowerShell(npm audit fix *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-paths.js\"",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/bash-guard.js\"",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
     ]
   }
 }

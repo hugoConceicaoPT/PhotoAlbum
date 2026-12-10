@@ -15,7 +15,7 @@
   --pm-surface-warm: #FFFDF8;     /* [sampled in "Ver álbum"; by-eye reuse for hero mock card] */
   --pm-navy: #1F1B4D;             /* [sampled] primary, headings, filled buttons */
   --pm-teal: #2DD4BF;             /* [sampled] accent, FAB, "Adicionar álbum" */
-  --pm-amber: #DF983B;            /* [sampled] hero panel (Login panel is #E39A3B: owner question) */
+  --pm-amber: #E39A3B;            /* [Figma get_design_context, 2026-11-15] "Hero visual" 2:32 (Home) and "Visual panel" 9:49 (Login) both fill #E39A3B */
   --pm-border: #E7DFCF;           /* [sampled] card edge, dividers */
   /* Control border (inputs, search/sort, edit buttons, dashed tile, hamburger box). [sampled, owner decision]:
      outermost pixel of the stroke is #8E8AA6, followed by #C6C4D2 which is #8E8AA6 at 50% on white, so the stroke
@@ -39,16 +39,38 @@
   --pm-error: #B42318;            /* [engineer proposal, not in Figma] field/form errors; ~6.5:1 on white */
   --pm-error-bg: #FEF3F2;         /* [engineer proposal, not in Figma] form error banner */
 
-  /* Typography (family kept from the existing app; match unconfirmed) */
-  --pm-font: 'DM Sans', system-ui, Avenir, Helvetica, Arial, sans-serif; /* [unverified] */
-  --pm-fs-eyebrow: 0.8125rem;     /* [by-eye] 13px */
-  --pm-fs-h1-hero: clamp(2.25rem, 1.2rem + 3.6vw, 3.75rem); /* [by-eye] 36 mobile to ~60 desktop */
-  --pm-fs-h1-page: clamp(2rem, 1.4rem + 1.8vw, 2.75rem);    /* [by-eye] */
-  --pm-fs-lead: 1.125rem;         /* [by-eye] */
-  --pm-fs-body: 1rem;             /* [by-eye] */
-  --pm-fs-small: 0.875rem;        /* [by-eye] */
-  --pm-fw-heading: 800;           /* [by-eye] DM Sans is loaded at 400/500/700 only: 800 renders as 700 */
-  --pm-lh-heading: 1.05;          /* [by-eye] */
+  /* Typography */
+  --pm-font: 'Plus Jakarta Sans', system-ui, Avenir, Helvetica, Arial, sans-serif; /* [Figma get_fonts, 2026-11-15] weights 400/600/700/800 */
+  /* Type scale. [Figma get_design_context / scan_text_nodes, 2026-11-15] Mobile values (frames 390 px wide) are the
+     defaults; the desktop values (1280 px frames) override them from 992 px up (see the media block below this one).
+     Frames used: Home 2:22/2:3/2:44, Álbuns 3:22/3:48, Login 9:24 and Registar 9:80, Mobile Home 5:10/5:29,
+     Mobile Álbuns 5:71, Mobile Login 9:132, Mobile Registar 9:157. */
+  --pm-fs-logo: 1.25rem;          /* mobile 20 (9:157); desktop 22 (2:6). ExtraBold, letter spacing -2% */
+  --pm-ls-logo: -0.02em;
+  --pm-fs-eyebrow: 0.8125rem;     /* mobile 13 (5:11); desktop 14 (2:24). Bold, +8% */
+  --pm-ls-eyebrow: 0.08em;
+  --pm-fs-h1-hero: 2.375rem;      /* mobile 38 / lh 41 (5:12); desktop 60 / lh 63 (2:25). ExtraBold, -3% */
+  --pm-lh-h1-hero: 41px;
+  --pm-ls-heading: -0.03em;
+  --pm-fs-h1-page: 2rem;          /* "Álbuns": mobile 32 (5:72); desktop 44 (3:25). ExtraBold, -3% */
+  --pm-fs-h1-auth: 2rem;          /* Login/Registar: mobile 32 (9:134); desktop 40 (9:26). ExtraBold, -3% */
+  --pm-fs-lead: 1.0625rem;        /* mobile 17 / lh 26 (5:13); desktop 19 / lh 29 (2:26). Regular */
+  --pm-lh-lead: 26px;
+  --pm-fs-body: 1rem;             /* 16: sub-titles (lh 24, 9:27), inputs, desktop feature text (lh 24, 2:55) */
+  --pm-lh-body: 24px;
+  --pm-fs-label: 0.9375rem;       /* 15: field labels and links (Bold, 9:29/9:37), alt text and terms (Regular, 9:47), mobile feature text (lh 22, 5:39) */
+  --pm-lh-label-text: 22px;
+  --pm-fs-small: 0.875rem;        /* 14: "Mostrar" (Bold, 9:36), "ou" divider (Regular, 9:42), card meta (3:51) */
+  --pm-fs-feature-title: 1.125rem; /* mobile 18 Bold (5:38); desktop 20 Bold (2:53) */
+  --pm-fs-btn: 1rem;              /* Bold 16 (2:19, 2:29, 9:45); mobile hero buttons 17 Bold (5:15) via --pm-fs-btn-lg */
+  --pm-fs-btn-lg: 1.0625rem;      /* mobile 17 (5:15); desktop hero buttons are 16 (2:29) */
+  --pm-fs-btn-primary: 1.0625rem; /* auth teal submit: 17 ExtraBold in both frames (9:39, 9:147) */
+  --pm-fs-auth-caption: 1.5rem;   /* 24 / lh 30, ExtraBold, -1% (9:59) */
+  --pm-fs-card-title: 1.25rem;    /* desktop card title 20 ExtraBold (3:50); mobile card text NOT read: kept at 16 */
+  --pm-fs-nav-link: 1rem;         /* SemiBold 600 (2:9) */
+  --pm-fw-heading: 800;           /* [Figma] ExtraBold; Plus Jakarta Sans 800 is loaded in index.html */
+  --pm-fw-nav-link: 600;          /* [Figma] SemiBold (2:9) */
+  --pm-lh-heading: 1.25;          /* [Figma auto line height, measured: 40/32, 50/40, 55/44 = 1.25] */
 
   /* Radii */
   --pm-radius-pill: 999px;        /* [by-eye] */
@@ -87,6 +109,22 @@
   --pm-grad-ocean: linear-gradient(145deg, #7DD3FC 0%, #0E7490 60%, #134E4A 100%);
   --pm-grad-dusk: linear-gradient(145deg, #1E1B4B 0%, #6D28D9 60%, #F59E0B 100%);
   --pm-grad-candy: linear-gradient(160deg, #FDE68A 0%, #F9A8D4 55%, #9D174D 100%);
+}
+
+/* Desktop type scale (1280 px frames), applied from the same 992 px breakpoint as the layout switch */
+@media (min-width: 992px) {
+  :root {
+    --pm-fs-logo: 1.375rem;           /* 22 (2:6) */
+    --pm-fs-eyebrow: 0.875rem;        /* 14 (2:24) */
+    --pm-fs-h1-hero: 3.75rem;         /* 60 (2:25) */
+    --pm-lh-h1-hero: 63px;
+    --pm-fs-h1-page: 2.75rem;         /* 44 (3:25) */
+    --pm-fs-h1-auth: 2.5rem;          /* 40 (9:26) */
+    --pm-fs-lead: 1.1875rem;          /* 19 (2:26) */
+    --pm-lh-lead: 29px;
+    --pm-fs-feature-title: 1.25rem;   /* 20 (2:53) */
+    --pm-fs-btn-lg: 1rem;             /* 16 (2:29) */
+  }
 }
 
 /* Map tokens onto Bootstrap 5 so its components pick them up */

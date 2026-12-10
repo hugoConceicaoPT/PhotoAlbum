@@ -36,9 +36,11 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
   "base64"
 );
-const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), Buffer.from("JFIF\0"), Buffer.alloc(32)]);
-const GIF = Buffer.concat([Buffer.from("GIF89a"), Buffer.alloc(32)]);
-const WEBP = Buffer.concat([Buffer.from("RIFF"), Buffer.from([0x20, 0, 0, 0]), Buffer.from("WEBP"), Buffer.alloc(32)]);
+// JPEG, GIF and WebP must now decode for real (stricter validation), so they are generated with sharp.
+const { makeImage } = await import("./imageFixtures.js");
+const JPEG = await makeImage("jpeg");
+const GIF = await makeImage("gif");
+const WEBP = await makeImage("webp");
 
 const tempFiles = () => (fs.existsSync("uploads") ? fs.readdirSync("uploads").sort() : []);
 const post = (who: "alice" | "bob" = "alice", id = COLL_A) =>
@@ -53,7 +55,7 @@ beforeEach(() => {
     secure_url: "https://res.example/stored",
     public_id: `collections/Trip/${Math.random().toString(36).slice(2)}`,
   }));
-  imageModel.addImage.mockImplementation(async (collection_id: string, image_url: string, public_id: string) => ({
+  imageModel.addImage.mockImplementation(async (collection_id: string, _userId: string, image_url: string, public_id: string) => ({
     id: "11111111-1111-4111-8111-111111111111",
     collection_id,
     image_url,
@@ -72,7 +74,7 @@ describe("POST /images/upload/:collectionId (real multipart)", () => {
     expect(tempFiles()).toEqual(before);
   });
 
-  it("accepts JPEG, GIF and WebP signatures, several files in one request", async () => {
+  it("accepts real JPEG, GIF and WebP images, several files in one request", async () => {
     const res = await post()
       .attach("images", JPEG, { filename: "a.jpg", contentType: "image/jpeg" })
       .attach("images", GIF, { filename: "b.gif", contentType: "image/gif" })
@@ -115,9 +117,15 @@ describe("POST /images/upload/:collectionId (real multipart)", () => {
   });
 
   it("no files -> 400", async () => {
-    const res = await post().field("note", "x");
+    const res = await post().set("Content-Type", "multipart/form-data; boundary=xx").send("--xx--\r\n");
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: "No image files provided" });
+  });
+
+  it("a text field is not allowed (fields: 0) -> 400 Invalid upload", async () => {
+    const res = await post().field("note", "x");
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Invalid upload" });
   });
 
   it("another user's collection -> 404 and nothing stored", async () => {
@@ -203,7 +211,7 @@ describe("temp-file cleanup on every exit path (S-04)", () => {
 
   it("database error on the second file -> 500 and every temp file removed", async () => {
     let n = 0;
-    imageModel.addImage.mockImplementation(async (c: string, u: string, p: string) => {
+    imageModel.addImage.mockImplementation(async (c: string, _userId: string, u: string, p: string) => {
       if (++n === 2) throw new Error("db down");
       return { id: "1", collection_id: c, image_url: u, public_id: p };
     });

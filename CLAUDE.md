@@ -39,6 +39,11 @@ All agents must follow these principles:
 - Ask for clarification when requirements are ambiguous or when a decision could significantly affect the architecture.
 - Explain architectural deviations and their reasons.
 - Never claim something has been tested, built or verified unless the operation was actually performed.
+- Inspect the relevant source code, configuration, documentation and tests before describing current behavior or proposing changes.
+- Do not invent API endpoints, request or response fields, database columns, environment variables, Figma measurements, permissions or user flows. Verify them in the repository or an approved source; otherwise label them as proposals or unknowns.
+- Distinguish confirmed facts, assumptions, recommendations and proposed changes in plans and reports.
+- Before adding, removing or upgrading a dependency, inspect its purpose, maintenance status, compatibility, license, known vulnerabilities and impact on the lockfile and application. Explain material changes and obtain approval when they materially affect architecture, security or compatibility.
+- Do not use forced dependency upgrades (for example, `npm audit fix --force`) to resolve vulnerabilities. Prefer a compatible targeted fix and report any unresolved risk.
 
 ### Existing Application First
 
@@ -81,18 +86,9 @@ Agents working on the frontend must:
 
 The project has an existing Figma design.
 
-The only Figma file agents must use as the design source is **PhotoMemory – Redesign**. Do not use any other Figma file, draft or page as a visual reference. If the file or a needed frame cannot be found or accessed through the Figma MCP, stop and report it instead of guessing.
+The only Figma file agents must use as the design source is **PhotoMemory – Redesign**. Do not use any other Figma file, draft or page as a visual reference. Figwright MCP is the official and exclusive Figma integration; the old Figma MCP is retired and must not be used, restored, enabled or configured. If the file or a needed frame cannot be accessed through Figwright, or Figwright is unavailable or fails, report the issue and stop Figma-dependent work. Do not fall back to another Figma MCP and do not invent design specifications.
 
-Figma file URL: https://www.figma.com/design/CTIhmSkm8zDbhpWQuGIeiB/PhotoMemory-%E2%80%93-Redesign (fileKey: `CTIhmSkm8zDbhpWQuGIeiB`). Use this fileKey with the Figma MCP tools (call `create_session` first, then `get_metadata`, `get_design_context`, `get_screenshot`, `get_variable_defs`). The file has a single top-level page (`0:1`); ask for a node-specific URL (`?node-id=`) when a particular frame is needed.
-
-When implementing or modifying UI:
-
-- Use the existing Figma design as the primary visual reference.
-- Inspect relevant frames and components before implementation.
-- Respect spacing, typography, colors, layout and responsive behavior.
-- Reuse existing design-system components where available.
-- Avoid arbitrary design decisions when the design already specifies the intended result.
-- Report discrepancies or missing design information rather than inventing significant design changes.
+Figma file URL: <https://www.figma.com/design/CTIhmSkm8zDbhpWQuGIeiB/PhotoMemory-%E2%80%93-Redesign> (fileKey: `CTIhmSkm8zDbhpWQuGIeiB`). The only approved Figma MCP is ****Figwright**** (`.mcp.json`); it works through the Figwright plugin, which must be open in the file, and it identifies the file by name (it does not expose the file key). Start with `ping` and `list_files`, claim the file with `use_file`, then read with `get_design_context` and verify with `get_screenshot`. The file has a single top-level page (`0:1`); ask for a node-specific URL (`?node-id=`) when a particular frame is needed.
 
 ### Figma Design Source of Truth
 
@@ -101,7 +97,7 @@ The existing Figma project is the primary design reference for frontend developm
 Before implementing or modifying any frontend page, the Frontend Engineer must:
 
 1. Inspect the specific Figma file, page and frames relevant to the assigned task.
-2. Use the Figma MCP server to retrieve the design context.
+2. Use Figwright MCP (`get_design_context` and the `figma-codegen` skill) to retrieve the design context.
 3. Inspect relevant components, variables, typography, colors, spacing, assets and layout specifications.
 4. Review responsive variants where available.
 5. Identify interactions, navigation flows, form states, loading states, empty states and error states.
@@ -111,8 +107,6 @@ Before implementing or modifying any frontend page, the Frontend Engineer must:
 
 The project owner must provide the relevant Figma file URL and identify the pages, frames and user flows that are in scope.
 
-Do not assume that every page in the Figma file is part of the current implementation task.
-
 Do not invent design decisions when a relevant design already exists.
 
 If a design is missing, ambiguous or inconsistent, report the issue and request clarification before making significant design decisions.
@@ -120,11 +114,10 @@ If a design is missing, ambiguous or inconsistent, report the issue and request 
 #### Implementation requirements
 
 - Reuse existing design-system components where appropriate.
-- Maintain visual consistency with the approved Figma designs.
+- Maintain visual consistency with the approved Figma designs (spacing, typography, colors, layout).
 - Preserve the intended responsive behavior.
 - Use existing assets rather than creating unnecessary replacements.
-- Do not modify the Figma source file.
-- Report any deviations from the design and explain why they were necessary.
+- Modify the Figma source file only as the Figma Rules below allow (Frontend Engineer, additive, recorded).
 
 Figma is the design source of truth. The existing application architecture and project requirements remain the source of truth for technical implementation.
 
@@ -134,11 +127,18 @@ The frame inventory (IDs, sizes, links, known gaps) is in `docs/design/figma-ref
 
 - Only the **PhotoMemory – Redesign** file (`CTIhmSkm8zDbhpWQuGIeiB`) may be used. Never use another Figma file, draft or page.
 - Only frames listed in `docs/design/figma-reference.md` are in scope. Do not assume unreferenced frames or pages are part of a task.
-- Call `create_session` with the file key before any other Figma tool, and reuse the returned session id.
-- Use Figma MCP for reading and inspecting only (`get_metadata`, `get_design_context`, `get_screenshot`, `get_variable_defs`, `download_assets`). Never call tools that write to Figma (e.g. `use_figma`, `generate_figma_design`, `html_to_figma`, `send_code_to_figma`, `upload_assets`, `create_new_file`, `add_code_connect_map`, `send_code_connect_mappings`).
-- Treat `get_design_context` output as a reference to adapt to the existing React and TypeScript code, reusing existing components and styles. Never paste it in as final code.
-- Request one frame or node at a time. Do not walk the whole page; the file is large and the Figma MCP has plan-level rate limits.
-- If a Figma call fails, is rate limited or returns nothing, stop and report it. Do not guess values, retry in a loop, or implement from memory.
+- Start every Figma session with `ping` and `list_files`, and claim **PhotoMemory – Redesign** with `use_file` so calls do not follow whichever tab the owner last touched.
+- Use Figwright for reading and inspecting designs: `ping`, `list_files`, `use_file`, `get_pages`, `get_metadata`, `get_design_context`, `get_screenshot`, `get_node`, `get_nodes_info`, `search_nodes`, `get_fonts`, `get_variable_defs`, `get_styles`, `scan_components`, `scan_text_nodes`, `get_motion_context`, `get_annotations`, `component_map`, `token_map`, `icon_map` and `analyze_project`. These never change the design. `design_diff` and the `save\_*` tools write local files only (baselines under `.figwright/`, images), so use them only when a task needs them and never commit their output without the owner's approval.
+- ****Writing into Figma is allowed (owner decision, 2026-11-15).**** The Frontend Engineer may write into **PhotoMemory – Redesign** with the Figwright write tools and the `figma-build` skill when a task calls for it (for example building a missing screen or state, syncing a component back to the design, or adding a documented proposal). Writes are limited to the Frontend Engineer; every other agent uses Figwright read-only. Safeguards:
+  - Claim the file first with `use_file`, and confirm with `list_files` or `ping` that the claimed file is **PhotoMemory – Redesign** immediately before the first write of a session. Never write while the routed file is anything else.
+  - Reuse the file's own design system first (`get_variable_defs`, `get_styles`, `scan_components`): instance components and bind variables and styles instead of drawing primitives with hardcoded values.
+  - Prefer additive changes: put new work in new frames, sections or a clearly named page next to the approved frames instead of overwriting them. Do not delete, flatten, ungroup, detach or restructure an approved frame unless the task explicitly says so. Use `batch` for multi-step writes so they roll back as a unit.
+  - Never overwrite the approved "– proposed" and "Mobile ·" frames in place without the owner's explicit approval of that change. Treat Figma version history as the rollback path, and tell the owner before a large edit so a version can be saved.
+  - Record every write in `docs/design/figma-reference.md`: what changed, the node IDs, the date and the reason. Anything not from the owner-approved designs is marked as a proposal.
+  - Writes are never a way around the other rules: no invented design details, no work outside the assigned task, and the usual stop-and-report rule if a call fails.
+- Treat `get_design_context` output as the source of truth for measurements, colors, fonts and spacing (never read them from a screenshot), and as a reference to adapt to the existing React and TypeScript code. Run `component_map`, `token_map` and `icon_map` first and reuse existing components, tokens and icons. Call `get_motion_context` once per root you implement. Never paste generated code in as final.
+- Request one frame or node at a time. Do not walk the whole page; the file is large (`get_design_context` returns a section plan for large trees: ground each section separately). Figwright reads through the plugin, and the stop-and-report rule below still applies.
+- If a Figwright call fails, is rate limited or returns nothing, do not retry in a loop or guess. Report exactly what failed and what is missing, and stop Figma-dependent work.
 - The file defines no variables or design tokens. Read colors, typography and spacing from the frame being implemented and reuse the existing application's theme values where they match. Report any mismatch.
 - Password recovery, dashboard and tablet layouts have no Figma design. Tablet-specific layouts are not required (desktop and mobile follow the designs; intermediate widths must stay usable). Password recovery is in scope: propose a design consistent with Login and Registar, flag it as a proposal in `docs/design/figma-reference.md`, and get the owner to confirm it. Do not invent a dashboard.
 - Loading, empty and error states are owned by the Frontend Engineer: design them in the existing design language and documented references, record them in `docs/design/figma-reference.md` as not-from-Figma, and coordinate with the Orchestrator and Backend Engineer where API behavior or error handling affects them.
@@ -147,17 +147,17 @@ The frame inventory (IDs, sizes, links, known gaps) is in `docs/design/figma-ref
 - Do not export or commit real user photos. Use only assets exported from the approved frames or existing project assets.
 - Report every deviation from the design, with the reason, in the task report.
 
-### Local Design References (when Figma MCP is unavailable)
+### Local Design References (reference copies)
 
-The Figma MCP can be rate limited or unavailable. In that case agents must keep working from local references instead of stopping, as long as the task is covered by them.
+The screenshots in `assets/` and `docs/design/figma-reference.md` are copies of approved frames. They support work done with Figwright (comparing frames with the running app and recording verified values). They do not replace Figwright: if Figwright is unavailable, Figma-dependent work stops (see above).
 
 - Local screenshots of the approved frames are in `assets/` (repository root). The mapping from each screenshot to its Figma frame, node ID and app screen is in `docs/design/figma-reference.md` ("Local design screenshots"). Quote file paths: names contain accents and spaces.
-- Use the order of authority: (1) Figma via MCP when available, (2) the screenshots in `assets/`, (3) `docs/design/figma-reference.md`. Approved Figma designs are the source of truth; screenshots and the reference doc are copies of them.
+- Order of authority: (1) Figwright output, (2) the screenshots in `assets/`, (3) `docs/design/figma-reference.md`. Approved Figma designs are the source of truth; screenshots and the reference doc are copies of them.
 - Open the screenshot of every frame you implement or change and compare it with the running app before editing. Report differences before changing code.
 - Treat as verified only what is visible in a screenshot or recorded as verified in the reference doc (layout, copy, structure, sampled colors). Fonts, font sizes, weights, line heights, spacing, radii and shadows cannot be read reliably from an image: do not guess them. Mark them as unverified, use the closest existing application value, and list them as pending a `get_design_context` check.
 - Do not invent missing design details. Record each uncertainty in `docs/design/figma-reference.md` (open questions) and raise it with the project owner through the Orchestrator.
-- Keep `docs/design/figma-reference.md` current: add verified details, resolved questions and any newly supplied screenshots, preserving existing information. Say which source each detail came from (screenshot, Figma MCP, owner decision).
-- When Figma MCP becomes available again, inspect only the specific frames needed for the current task (the reference doc lists which ones). Do not request the whole file.
+- Keep `docs/design/figma-reference.md` current: add verified details, resolved questions and any newly supplied screenshots, preserving existing information. Say which source each detail came from (screenshot, Figwright, owner decision).
+- When using Figwright, inspect only the specific frames needed for the current task (the reference doc lists which ones). Do not request the whole file. Do not repeatedly retry a rate-limited service or attempt to bypass its limits.
 - Use theme tokens: introduce centralized, reusable tokens (colors, typography, spacing, borders and other recurring values) where needed to match the approved designs. Inspect the existing Bootstrap implementation first, keep Bootstrap if it remains suitable, and do not let its defaults block an accurate result. Avoid unnecessary rewrites.
 - The screenshots are design references only. Do not copy them into the frontend source or serve them as application assets.
 
@@ -190,6 +190,7 @@ Agents working on the backend must:
 - Apply appropriate HTTP methods and status codes.
 - Validate all untrusted input.
 - Protect sensitive endpoints with appropriate authorization.
+- Enforce authenticated-user ownership and resource-level access checks on the server for every private album and photo operation. Never trust ownership identifiers supplied by the client.
 - Implement pagination and filtering where appropriate.
 - Avoid exposing database implementation details unnecessarily.
 - Document significant API changes.
@@ -219,6 +220,7 @@ This is architectural context only. Agents are responsible for application-level
 - Implement appropriate indexes when justified.
 - Use transactions when operations require consistency.
 - Store image object keys and relevant metadata in PostgreSQL, not image binaries.
+- Associate albums and photos with their owner and enforce ownership in application queries and mutations. Avoid queries that can return another user's records.
 - Ensure application code works with a single PostgreSQL primary instance.
 
 ### Database Restrictions
@@ -257,7 +259,11 @@ Agents must implement application-level integration with OCI Object Storage.
 - Validate uploaded files by actual content, file type and size.
 - Generate unique object names.
 - Store object keys and relevant metadata in PostgreSQL, not image binaries.
-- Implement authorized image access.
+- Implement authorized image access in the backend; a difficult-to-guess object key is not authorization.
+- Keep buckets private. Never make user media publicly readable as a workaround for application access problems.
+- Authorize every photo or media read, upload, replacement and deletion against the authenticated user and the relevant album/photo permissions.
+- Enforce ownership and access rules server-side for every album and photo operation; never rely only on frontend checks or user-supplied owner IDs.
+- Generate narrowly scoped, short-lived access URLs only after the backend has authorized the requesting user and the specific object. Avoid permanent public URLs and long-lived access URLs.
 - Use narrowly scoped, expiring access URLs where appropriate.
 - Handle failed uploads and deletions safely.
 - Handle missing or inaccessible objects gracefully.
@@ -317,19 +323,15 @@ The intended production Kubernetes architecture is:
 
 ### Important Boundary
 
-The production architecture is provided exclusively as application development context.
-
-Agents must not create, modify, validate or manage the production deployment architecture.
-
-They must not create Kubernetes resources, production container configurations or deployment artifacts.
+The production architecture is provided exclusively as application development context. Agents must not create, modify, validate or manage it, or create Kubernetes resources, production container configurations or deployment artifacts (see section 11).
 
 ---
 
 ## 8. Local Docker Development and Testing
 
-Agents may use Docker exclusively to support local application development, debugging and testing.
+Agents may use Docker exclusively to support local application development, debugging and testing. This includes local-only Dockerfiles and Docker Compose files.
 
-This permission does not extend to production containerization or deployment.
+This permission does not extend to production containerization, production image definitions, release packaging or deployment. Do not create production Dockerfiles or production-ready container configurations, even if they appear similar to local ones. If production requirements affect the application, document the requirements for the project owner instead.
 
 ### Permitted Activities
 
@@ -358,16 +360,7 @@ This permission does not extend to production containerization or deployment.
 
 ### Docker Restrictions
 
-Agents must not:
-
-- Create production Dockerfiles or production container deployment configurations.
-- Publish or push images to GHCR.
-- Configure container registries.
-- Create production container release workflows.
-- Deploy containers to OKE or any remote environment.
-- Create Kubernetes manifests.
-- Create Helm charts or Kustomize configurations.
-- Create Kubernetes Deployments, Services, StatefulSets, Ingresses, ConfigMaps or Secrets.
+The prohibitions in section 11 apply in full: no production Dockerfiles or production container deployment configurations, no registry configuration or image publishing (including GHCR), no release workflows, no deployment to OKE or any remote environment, and no Kubernetes, Helm or Kustomize resources.
 
 If local Docker configuration needs to be adapted to production infrastructure, agents must document the application requirements and leave production implementation to the project owner.
 
@@ -541,6 +534,7 @@ During implementation:
 - Follow established conventions.
 - Keep changes understandable and maintainable.
 - Ask for approval before significant architectural deviations.
+- Obtain project-owner approval before material changes to authentication, authorization, privacy, data ownership, API compatibility, database migration strategy, storage access patterns or user-facing design where requirements are not already explicit.
 
 After implementation:
 
@@ -557,22 +551,46 @@ After implementation:
 
 Never claim that a test, build, security scan or verification succeeded unless it was actually executed.
 
+Task flow (details in `.claude/agents/orchestrator.md`):
+
+- Stage 1, planning: the Orchestrator understands the task, inspects only the relevant files, identifies dependencies, risks and approval needs, selects the smallest capable agent set, defines acceptance criteria and verification, and records the task in the ledger. No implementation starts before this stage is complete.
+- Stage 2, execution: delegate by the routing table, verify results, update the ledger and report concisely.
+- `docs/agent-work/current-tasks.md` is the single source of truth for active tasks. Only the Orchestrator edits it. Completed tasks are archived in the end-of-day report.
+
 ---
 
 ## 14. Communication and Reporting
 
-Agents must communicate clearly with the orchestrator and project owner.
+Communication policy (all agents):
 
-When completing a task, provide:
+- Progress updates: one short line saying what is being done now. No recaps of earlier steps.
+- Agent-to-orchestrator reports: use the standard report below, with no preamble and no repeated context.
+- Give security findings, warnings, destructive or irreversible operations, approval requests and test results in full explanations.
+- Never abbreviate or paraphrase code, commands, file paths, identifiers, error messages, version numbers or important negations ("not", "never", "do not", "not verified").
 
-- A concise summary of the implementation.
-- Files created or modified.
-- Important technical decisions.
-- Tests executed and their actual results.
-- Known limitations.
-- Security considerations.
-- Outstanding issues.
-- External infrastructure requirements that need owner attention.
+Caveman (approved 2026-11-29 for agent communication only):
+
+- The `caveman` skill (the default `/caveman` voice only; never `/caveman ultra` or `/caveman wenyan`) may be used for messages between the Orchestrator and the specialist agents, handoffs, progress and status updates, and short coordination summaries.
+- It is never used for documentation, README files, technical specifications, implementation plans, architecture decisions, user-facing documentation, code, code comments, commit messages, or any other file or artifact. Everything written to a file is written in normal, complete prose. The Orchestrator's final report to the owner and the end-of-day report are also written in normal, complete prose.
+- It never shortens or omits file paths, identifiers, commands, error messages, security findings, risks, warnings, approval requirements, test results, or negations and constraints. It does not change the standard report below, the approval boundaries or any other rule in this file.
+- It is not used to rewrite or simplify documentation, including this file. Do not run `/caveman-compress`.
+
+Standard report (every agent, every task):
+
+1. **Objective:** what was asked.
+2. **Changes made:** what changed, in short.
+3. **Files modified:** created, modified or deleted paths.
+4. **Verification:** the exact commands or checks run and their actual results. Label each claim as verified (executed and the result seen), assumption, or unverified. List checks that could not be run and why.
+5. **Outstanding issues or risks:** or "None". Include security findings (ranked by severity, with evidence and remediation), blockers, decisions that need the owner, and external infrastructure requirements that need owner attention.
+
+Security reviews state scope and method in items 1 and 4 and put findings in item 5; they never state that the application is completely secure. QA defects give summary, steps to reproduce, expected result, actual result, affected component and severity.
+
+Context economy:
+
+- Do not read `docs/decisions.md` in full unless strictly necessary. Look up only the relevant decision numbers.
+- Do not repeat instructions that are already defined in `CLAUDE.md` or the agent files.
+- The Orchestrator forwards only decisions, blockers, verified results and approval requests from agent reports, not the full reports.
+- Never claim completion without fresh verification evidence. Investigate the root cause before implementing a fix.
 
 Separate confirmed findings from assumptions and recommendations.
 
@@ -580,9 +598,36 @@ Do not silently make significant architectural decisions.
 
 ---
 
-## 15. MCP Usage Rules
+## 15. Git and Repository Safety
 
-- Figma MCP is for reading and inspecting approved designs only.
+Agents may inspect repository state and review changes as part of application development.
+
+### Permitted Activities
+
+- Inspect the current branch, working tree, staged and unstaged changes, and recent commit history.
+- Review diffs and identify unexpected, unrelated or potentially sensitive changes.
+- Make narrowly scoped `.gitignore` changes when explicitly requested or when directly required by an approved task; explain each change.
+- Run non-destructive repository checks such as `git diff --check`.
+
+### Restrictions
+
+Agents must not, unless the project owner gives explicit approval for the specific action:
+
+- Stage files, create commits, amend commits or push to any remote.
+- Reset, rebase, cherry-pick, revert, force-push or rewrite Git history.
+- Delete, discard, overwrite or restore user changes or untracked files.
+- Change branches or alter repository history.
+- Remove files merely because they appear unused or are ignored by Git.
+
+Before finishing a task, report the current branch, relevant latest commit, changed/new/deleted files, staged and unstaged state, and any conflicts when this information is relevant to the task. Do not stage or commit as part of reporting.
+
+Review `.gitignore` changes carefully. Check that environment files, secrets, private keys, local credentials, dependency folders, build outputs, caches, logs, temporary files, coverage output, browser artifacts and local development data are appropriately ignored without hiding source files, lockfiles, migrations, documentation or required configuration. Check whether sensitive files are already tracked; adding an ignore rule does not untrack them. Never reproduce secret values in reports. Do not untrack or delete files without explicit approval.
+
+---
+
+## 16. MCP Usage Rules
+
+- Figwright MCP is the only approved Figma integration and reads approved designs for any agent. The old Figma MCP is retired: do not use, restore, enable or configure it. The Frontend Engineer may also write to **PhotoMemory – Redesign** under the safeguards in "Figma Rules" (section 3).
 - Playwright MCP is for local development and testing only.
 - Never use MCP tools to access production systems or data.
 - Never expose credentials, tokens, cookies or secrets through MCP.
@@ -591,7 +636,7 @@ Do not silently make significant architectural decisions.
 
 ---
 
-## 16. Final Governing Principle
+## 17. Final Governing Principle
 
 The target Oracle Cloud architecture is a constraint and reference for application development, not an instruction to manage infrastructure.
 
@@ -612,5 +657,6 @@ The project owner is responsible for:
 - GHCR publishing and registry management.
 - OCI Block Volumes, buckets, networking and IAM.
 - Production deployment and operations.
+- Git commits, pushes and remote repository changes unless the owner explicitly authorizes a specific action.
 
-**Application development and local testing are the agents' responsibility. Production infrastructure and deployment are exclusively the project owner's responsibility.**
+****Application development and local testing are the agents' responsibility. Production infrastructure and deployment are exclusively the project owner's responsibility.****

@@ -13,11 +13,11 @@ Translate supplied Figma designs into accurate, reusable React components.
 
 The existing Figma design is the primary visual reference.
 
-The only Figma file agents must use as the design source is **PhotoMemory – Redesign**. Do not use any other Figma file, draft or page as a visual reference. If the file or a needed frame cannot be found or accessed through the Figma MCP, stop and report it instead of guessing.
+The only Figma file agents must use as the design source is **PhotoMemory – Redesign**. Do not use any other Figma file, draft or page as a visual reference. Figwright MCP is the official and exclusive Figma integration (the old Figma MCP is retired and must not be used). If the file or a needed frame cannot be found or accessed through Figwright, or Figwright is unavailable or fails, report it and stop Figma-dependent work. Do not guess and do not invent design specifications.
 
-Figma file URL: https://www.figma.com/design/CTIhmSkm8zDbhpWQuGIeiB/PhotoMemory-%E2%80%93-Redesign (fileKey: `CTIhmSkm8zDbhpWQuGIeiB`). Use this fileKey with the Figma MCP tools (call `create_session` first, then `get_metadata`, `get_design_context`, `get_screenshot`, `get_variable_defs`). The file has a single top-level page (`0:1`); ask for a node-specific URL (`?node-id=`) when a particular frame is needed.
+Figma file URL: https://www.figma.com/design/CTIhmSkm8zDbhpWQuGIeiB/PhotoMemory-%E2%80%93-Redesign (fileKey: `CTIhmSkm8zDbhpWQuGIeiB`). The only approved Figma MCP is Figwright, which identifies the file by name: start with `ping` and `list_files`, claim the file with `use_file`, then read with `get_design_context` and verify with `get_screenshot` (use the `figma-codegen` skill for design to code). Writing into the file (the `figma-build` skill) is allowed only for the Frontend Engineer under the safeguards in `CLAUDE.md` ("Figma Rules"). The file has a single top-level page (`0:1`); ask for a node-specific URL (`?node-id=`) when a particular frame is needed.
 
-When Figma MCP is unavailable or rate limited, work from the local screenshots in `assets/` and `docs/design/figma-reference.md`, following the "Local Design References" rules in `CLAUDE.md`. Do not guess fonts, spacing or other values that screenshots cannot verify; record them as open questions.
+The screenshots in `assets/` and `docs/design/figma-reference.md` are reference copies for comparison and recording only; they do not replace Figwright (see "Local Design References" in `CLAUDE.md`). Never guess fonts, spacing or other values that screenshots cannot verify.
 
 Do not independently redesign screens unless explicitly requested.
 

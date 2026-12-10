@@ -65,6 +65,7 @@ a {
   background: transparent;
   color: var(--pm-navy);
   font: inherit;
+  font-size: var(--pm-fs-btn);
   font-weight: 700;
   line-height: 1.5;
   white-space: nowrap;
@@ -84,6 +85,13 @@ a {
 
 .pm-btn-lg {
   padding: 0.8rem 1.6rem;
+  font-size: var(--pm-fs-btn-lg);
+}
+
+/* Auth primary submit: 17 ExtraBold in both Figma frames */
+.pm-btn-teal.pm-btn-block {
+  font-size: var(--pm-fs-btn-primary);
+  font-weight: 800;
 }
 
 .pm-icon-btn {
@@ -116,9 +124,9 @@ a {
 }
 
 .pm-logo-text {
-  font-size: 1.375rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: var(--pm-fs-logo);
+  font-weight: 800;
+  letter-spacing: var(--pm-ls-logo);
 }
 
 .pm-nav {
@@ -157,7 +165,8 @@ a {
   margin: -2px -2px 0;
   border-bottom: 2px solid transparent;
   color: var(--pm-text-muted);
-  font-weight: 500;
+  font-size: var(--pm-fs-nav-link);
+  font-weight: var(--pm-fw-nav-link);
 }
 
 .pm-nav-link.is-active {
@@ -229,7 +238,7 @@ a {
   color: var(--pm-eyebrow);
   font-size: var(--pm-fs-eyebrow);
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--pm-ls-eyebrow);
   text-transform: uppercase;
 }
 
@@ -237,14 +246,15 @@ a {
   margin: 0 0 16px;
   font-size: var(--pm-fs-h1-hero);
   font-weight: var(--pm-fw-heading);
-  line-height: var(--pm-lh-heading);
-  letter-spacing: -0.03em;
+  line-height: var(--pm-lh-h1-hero);
+  letter-spacing: var(--pm-ls-heading);
 }
 
 .pm-lead {
   margin: 0 0 24px;
   color: var(--pm-text-muted);
   font-size: var(--pm-fs-lead);
+  line-height: var(--pm-lh-lead);
 }
 
 .pm-hero-actions {
@@ -357,14 +367,15 @@ a {
 
 .pm-feature-title {
   margin: 0 0 4px;
-  font-size: 1.125rem;
+  font-size: var(--pm-fs-feature-title);
   font-weight: 700;
 }
 
 .pm-feature-text {
   margin: 0;
   color: var(--pm-text-muted);
-  font-size: var(--pm-fs-small);
+  font-size: var(--pm-fs-label);
+  line-height: var(--pm-lh-label-text);
 }
 
 @media (min-width: 992px) {
@@ -421,12 +432,12 @@ a {
   }
 
   .pm-feature-title {
-    font-size: 1.375rem;
     margin-bottom: 8px;
   }
 
   .pm-feature-text {
     font-size: var(--pm-fs-body);
+    line-height: var(--pm-lh-body);
   }
 }
 
@@ -510,13 +521,13 @@ a.pm-footer-link:hover {
   font-size: var(--pm-fs-h1-page);
   font-weight: var(--pm-fw-heading);
   line-height: var(--pm-lh-heading);
-  letter-spacing: -0.03em;
+  letter-spacing: var(--pm-ls-heading);
 }
 
 .pm-page-sub {
   margin: 4px 0 0;
   color: var(--pm-text-muted);
-  font-size: var(--pm-fs-small);
+  font-size: var(--pm-fs-label);  /* mobile 15 (5:73); desktop 16 below (3:26) */
 }
 
 .pm-toolbar {
@@ -811,7 +822,8 @@ a.pm-footer-link:hover {
   }
 
   .pm-card-title {
-    font-size: 1.25rem;
+    font-size: var(--pm-fs-card-title);
+    font-weight: 800;
   }
 
   .pm-card-meta {
@@ -984,15 +996,17 @@ a.pm-footer-link:hover {
 
 .pm-auth-title {
   margin: 0 0 8px;
-  font-size: var(--pm-fs-h1-page);
+  font-size: var(--pm-fs-h1-auth);
   font-weight: var(--pm-fw-heading);
   line-height: var(--pm-lh-heading);
-  letter-spacing: -0.03em;
+  letter-spacing: var(--pm-ls-heading);
 }
 
 .pm-auth-sub {
   margin: 0 0 20px;
   color: var(--pm-text-muted);
+  font-size: var(--pm-fs-body);
+  line-height: var(--pm-lh-body);
 }
 
 .pm-form {
@@ -1008,7 +1022,7 @@ a.pm-footer-link:hover {
 }
 
 .pm-label {
-  font-size: var(--pm-fs-small);
+  font-size: var(--pm-fs-label);
   font-weight: 700;
 }
 
@@ -1082,7 +1096,8 @@ a.pm-footer-link:hover {
   align-items: flex-start;
   gap: 12px;
   color: var(--pm-text-muted);
-  font-size: var(--pm-fs-small);
+  font-size: var(--pm-fs-label);
+  line-height: var(--pm-lh-label-text);
 }
 
 .pm-check input {
@@ -1114,7 +1129,7 @@ a.pm-footer-link:hover {
   margin: 20px 0 0;
   color: var(--pm-text-muted);
   text-align: center;
-  font-size: var(--pm-fs-small);
+  font-size: var(--pm-fs-label);
 }
 
 @media (min-width: 992px) {
@@ -1159,11 +1174,11 @@ a.pm-footer-link:hover {
   .pm-auth-caption {
     max-width: 340px;
     margin: 0;
-    font-size: 1.5rem;
-    font-weight: 700;
-    line-height: 1.2;
+    font-size: var(--pm-fs-auth-caption);
+    font-weight: 800;
+    line-height: 30px;
     text-align: center;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
   }
 }
 

@@ -65,21 +65,21 @@ Frame URL pattern: `https://www.figma.com/design/CTIhmSkm8zDbhpWQuGIeiB/PhotoMem
   - Libraries enabled on the file (community kits, not shown to be used by the screens): Material 3 Design Kit, Simple Design System, iOS and iPadOS 26/27, macOS 26/27, watchOS 26, visionOS 26.
 - Colors and variables: **none defined.** The variables query on the Home frame (`2:2`) returned no variables. Colors must be read from the frames themselves (`get_design_context`); they are not tokenized in Figma.
 - Typography: **not verified.** Text styles were not retrieved (see Gaps). Read them per frame with `get_design_context`.
-- Icons and assets: icon layers are named `icon/back`, `icon/plus`, `icon/edit`, `icon/x`, `icon/dots`, `icon/dotsv`. Photos are placeholder layers named "photo", "thumb" and "slot". Export real assets with `download_assets` when needed.
+- Icons and assets: icon layers are named `icon/back`, `icon/plus`, `icon/edit`, `icon/x`, `icon/dots`, `icon/dotsv`. Photos are placeholder layers named "photo", "thumb" and "slot". Export real assets with `save_image_fills` or `save_screenshots` (Figwright) when needed.
 
 ## Implementation Rules
 
-- Use Figma MCP to inspect the relevant frames before implementation.
+- Use Figwright MCP to inspect the relevant frames before implementation.
 - Do not assume unreferenced pages are in scope.
 - Preserve existing design-system conventions.
 - Ask for clarification when design requirements are ambiguous.
-- Do not modify the original Figma file.
+- Modify the original Figma file only as the Figma Rules in `CLAUDE.md` allow (Frontend Engineer only, additive changes, each write recorded in this document).
 
 Additional rules taken from `CLAUDE.md`:
 
-- Create a Figma session (`create_session`) with the file key before any other Figma tool call.
+- Start with `ping` and `list_files`, and claim the file with `use_file`, before any other Figma tool call.
 - Treat `get_design_context` output as a reference to adapt to the existing React app, not as final code.
-- Figma is read-only for agents (`CLAUDE.md` §15).
+- Only the Frontend Engineer may write to Figma (`CLAUDE.md` section 3 "Figma Rules" and section 15); every other agent reads only.
 
 ## Gaps and open questions
 
@@ -145,7 +145,7 @@ Conclusion (superseded 2026-11-15): the original text said no screen could be im
 
 ### Next steps (not started)
 
-1. After the rate limit resets, call `create_session`, then fetch one frame at a time (`get_design_context` plus `get_screenshot`) for the owner-chosen screen only.
+1. Claim the file with `use_file`, then fetch one frame at a time (`get_design_context` plus `get_screenshot`) for the owner-chosen screen only.
 2. Record verified typography, colors and spacing in this document once actually inspected.
 
 ## Owner decisions (2026-11-15)
@@ -162,7 +162,7 @@ Recorded from the project owner. These replace the open questions above.
 
 ## Local design screenshots
 
-Location: `assets/` (repository root). These are exports of the Figma frames. Use them as the visual reference when Figma MCP is unavailable. File names contain accents and spaces; quote paths.
+Location: `assets/` (repository root). These are exports of the Figma frames. Use them as reference copies alongside Figwright; they do not replace it. File names contain accents and spaces; quote paths.
 
 | Screenshot file | Size (px) | Figma frame | Node ID | App screen |
 |---|---|---|---|---|
@@ -329,7 +329,7 @@ The back chevron goes to Login on both steps (open question: same as mobile Logi
 
 ## Frames needing node-specific access
 
-Do not request the whole file again. When Figma MCP is available, run `create_session` once and then inspect only these frames, one at a time, in this order. Each can be requested by its node ID (URL form: `...PhotoMemory-%E2%80%93-Redesign?node-id=<id with "-" instead of ":">`).
+Do not request the whole file again. When Figma MCP (Figwright) is available, claim the file with `use_file` once and then inspect only these frames, one at a time, in this order. Each can be requested by its node ID (URL form: `...PhotoMemory-%E2%80%93-Redesign?node-id=<id with "-" instead of ":">`).
 
 1. `2:2` Home – proposed: fonts, type scale, spacing, radii, shadows and the Navbar/Footer styles (also fixes the global tokens).
 2. `3:2` Álbuns – proposed: card, search field, select and dashed tile specs.
@@ -495,7 +495,7 @@ Contract read from `docs/api/auth-contract.md` section 7 **[backend contract]**:
 
 ## Email verification proposal (not in Figma, PROPOSAL, nothing implemented)
 
-**STATUS: PROPOSAL for owner approval and Security Engineer review, together with the backend proposal in `docs/api/backend-proposals-2026-11.md` section 4 (a verified-email gate answering `403 { error: "Email verification required" }`, based on the `email_verified` claim of the access token). No enforcement and no UI was built; reading the verified state was skipped because nothing uses it yet.**
+**STATUS: PROPOSAL for owner approval and Security Engineer review, together with the backend proposal in `docs/archive/backend-proposals-2026-11.md` section 4 (a verified-email gate answering `403 { error: "Email verification required" }`, based on the `email_verified` claim of the access token). No enforcement and no UI was built; reading the verified state was skipped because nothing uses it yet.**
 
 ### Stack methods available (from the installed `@stackframe/react` typings)
 - State: `user.primaryEmailVerified` (boolean); `ContactChannel.isVerified`; the token claim `email_verified` (what the backend reads).
@@ -571,3 +571,69 @@ Sources: pixel sampling of the screenshots in `assets/` (screenshot), render mea
 **5. Touch targets (owner decision)**: desktop nav links and the "Mostrar"/"Ocultar" toggle are >= 44 x 44 px interactive boxes. The hit area is enlarged with padding plus negative margins (underline redrawn by `::after` at the old width), so text positions and layout are unchanged. Render: nav links 44.1/125/... x 44, toggle 69.9 x 44; text positions identical to before; screenshot diff of the Mostrar region 0 pixels, nav region 8 sub-pixel underline-edge pixels. Inline text links in sentences are exempt (WCAG 2.2 2.5.8) and unchanged. Other standalone controls still under 44 px (reported, not changed): the logo link (33 px high), footer "Funcionalidades" (25 px), "Esqueceste-te da palavra-passe?" (24 px high), the 22 px terms checkbox (inside a clickable label), and the inputs/select (26/24 px inner elements inside 48 px field boxes).
 
 **6. Home mobile menu behaviour**: Escape closes the open menu; `aria-expanded` mirrors the real collapse state (updated from Bootstrap's show/hide events); when the menu closes while focus is inside it, focus returns to the toggler; the toggler keeps `aria-label="Abrir menu"` and `aria-controls="pm-navbar"`. Existing behaviour retained: clicking outside does not close the menu (verified; not added). Tab order: toggler, Início, Álbuns de Fotos (Coleções is a non-focusable placeholder).
+
+## Figwright verified details (read-only tests, 2026-11-15)
+
+Source: **Figma MCP (Figwright 0.7.0)**, read-only calls only: `ping`, `list_files`, `use_file` (claim), `get_metadata`, `get_pages`, `get_fonts`, `get_variable_defs`, `get_styles`, `get_design_context` on `2:3`, `2:2` (depth 2) and `2:32`, `get_screenshot` on `2:3`, `get_motion_context` on `2:2`, `analyze_project`, `token_map`, `component_map`, `icon_map`. No write tool was called. These values come straight from the design file and replace the "by-eye / unverified" markers for the frames listed. Nothing was changed in the app.
+
+**File facts**
+- One page (`0:1`), colour profile `LEGACY`. **No variables and no styles** are defined (confirmed). No animation in the Home frame (93 nodes visited, 0 animated).
+- **Font family: Plus Jakarta Sans.** Weights used across the page: Bold 700 (154 text segments), Regular 400 (99), ExtraBold 800 (47), SemiBold 600 (20). The app currently uses DM Sans with weights 400, 500 and 700 loaded, so **the font family and the 800 and 600 weights do not match the design** (open decision for the owner).
+- **Amber is `#E39A3B`** (the Hero visual fill `2:32` and the nav underline `2:10`). The app uses `#DF983B`, which was sampled from a screenshot. The owner rule "keep the current amber if it matches the approved Home design" is therefore **not met exactly** (open decision).
+
+**Nav `2:3` (1280 × 88)**
+- Auto layout horizontal, space-between, padding 20 / 56 / 20 / 56. Logo group gap 10: logo mark 28 × 28, corner radius 8, fill `#1F1B4D`; wordmark ExtraBold 22 px, letter spacing −2%, `#1F1B4D`.
+- Links group gap 32; each link is a vertical frame with padding top 8 and bottom 6. Text SemiBold 16 px: inactive `#5B5878`, active `#1F1B4D`. Active underline 2 px, `#E39A3B`.
+- Actions group gap 12. Buttons are 48 px high, corner radius 999, horizontal padding 24, stroke 2 px (inside) `#1F1B4D`, text Bold 16 px. "Registar" is filled `#1F1B4D` with white text; "Entrar" has no fill.
+
+**Hero visual `2:32` (520 × 420 at x=664)**
+- Corner radius 32, padding 48, fill `#E39A3B`. Album spread 424 × 292, corner radius 6, clips content, drop shadow offset (0, 24), radius 48, colour `#1F1A4D` at about 28% (`#1F1A4D47`). Two pages of 212 × 292 with padding 14: left page `#FFFFFF` (gap 8), right page `#FFFDF8` (gap 10).
+- Badge: corner radius 14, padding 12 / 16, fill `#FFFFFF`, text Bold 14 px `#1F1B4D`, drop shadow (0, 8), radius 20, `#1F1A4D` at about 18% (`#1F1A4D2E`), absolutely positioned at x=24, y=352.
+- A Figma effect radius is not a CSS blur: Figwright reports a CSS `box-shadow` blur as radius × 0.85 (so radius 48 is about 41 px).
+
+**Home `2:2` structure (1280 × 1078):** Nav 88; Hero 484 (copy `2:23` at x=96, 520 wide; hero visual at x=664); Features 303 (three cards, 346 wide, at x=96 / 466 / 836); Divider 1; Footer 202 (brand at x=56; columns at x=512 / 846 / 1139).
+
+**Mapping tools**
+- `component_map`: no mappings; the design frames contain no component instances (34 local components were scanned).
+- `icon_map`: the three "icon box" layers (`2:46`, `2:57`, `2:65`) are unmapped (the project has one `.svg` file).
+- `token_map`: nothing to map (no Figma variables); the project has 67 custom properties in `src/css/tokens.css`.
+
+**Still not read:** the other frames (Álbuns, Login, Registar, the mobile frames), text styles and exact sizes below the Nav and Hero. Read them frame by frame with `get_design_context` when the work needs them.
+## Font and amber verified from Figma (2026-11-15, Figwright)
+
+Source: Figwright `get_fonts` (current page) and `get_design_context` on `2:22` (Home Hero) and `9:22` (Login Body). Read-only; nothing written to Figma.
+
+- **Font family: Plus Jakarta Sans** (weights used in the file: 400, 600, 700, 800). Supersedes "DM Sans kept / unverified" in earlier sections and open question 10. Hero H1 (`2:25`): ExtraBold 800, 60 px, line height 63 px, letter spacing -3%. Eyebrow: Bold 14 px, +8%. Lead: Regular 19 px / 29 px. Login panel caption (`9:59`): ExtraBold 24 px / 30 px, -1%. Sizes/line heights/letter spacing are NOT yet applied in the app (out of scope of the font-family change).
+- **Amber: `#E39A3B`** on both "Hero visual" `2:32` (Home) and "Visual panel" `9:49` (Login). Supersedes `#DF983B` (pixel-sampled) and the owner's earlier "keep #DF983B" decision, per the 2026-11-15 owner request to match Figma. Token `--pm-amber` in `frontend/src/css/tokens.css`.
+- Other values seen: eyebrow `#0F766E`, navy `#1F1B4D`, muted text `#5B5878` (app uses `#5B5877`), hero visual radius 32.
+
+### Type scale applied (2026-11-15, Figwright `get_design_context` / `scan_text_nodes`, read-only)
+
+Plus Jakarta Sans throughout. Tokens in `frontend/src/css/tokens.css` (mobile defaults, desktop override from 992 px). Frames read: Home `2:3`, `2:22`, `2:27`, `2:44`; Álbuns `3:22`, `3:48`; Login `9:24`; Registar `9:80` (panel) and mobile `9:157`; Mobile Home `5:10`, `5:29`; Mobile Álbuns `5:71`; Mobile Login `9:132`. Registar desktop form (`9:82`) was not read separately; it shares Login's text styles in the mobile frame.
+
+| Role | Mobile (390) | Desktop (1280) |
+|---|---|---|
+| Logo | 20 ExtraBold, -2% (`9:164`) | 22 ExtraBold, -2% (`2:6`) |
+| Nav link | n/a | 16 SemiBold 600 (`2:9`) |
+| Eyebrow | 13 Bold, +8% (`5:11`) | 14 Bold, +8% (`2:24`) |
+| Hero H1 | 38 / lh 41 ExtraBold, -3% (`5:12`) | 60 / lh 63 ExtraBold, -3% (`2:25`) |
+| Lead | 17 / lh 26 Regular (`5:13`) | 19 / lh 29 Regular (`2:26`) |
+| Page H1 (Álbuns) | 32 ExtraBold, -3% (`5:72`) | 44 ExtraBold, -3% (`3:25`) |
+| Auth H1 | 32 ExtraBold, -3% (`9:134`, `9:167`) | 40 ExtraBold, -3% (`9:26`) |
+| Sub-title | 16 / lh 24 (`9:135`); Álbuns sub 15 (`5:73`) | 16 / lh 24 (`9:27`, `3:26`) |
+| Feature title | 18 Bold (`5:38`) | 20 Bold (`2:53`) |
+| Feature text | 15 / lh 22 (`5:39`) | 16 / lh 24 (`2:55`) |
+| Buttons | hero 17 Bold (`5:15`); Google 16 Bold | 16 Bold (`2:19`, `2:29`) |
+| Auth submit | 17 ExtraBold (`9:147`) | 17 ExtraBold (`9:39`) |
+| Labels / links / alt text | 15 Bold / Bold / Regular | same (`9:29`, `9:37`, `9:47`) |
+| Input text | 16 Regular | 16 Regular (`9:31`) |
+| "Mostrar", "ou", card meta | 14 | 14 |
+| Terms checkbox text | 15 / lh 22 Regular (`9:184`) | not read |
+| Auth panel caption | n/a | 24 / lh 30 ExtraBold, -1% (`9:59`) |
+| Album card title | not read (kept 16 Bold) | 20 ExtraBold (`3:50`) |
+
+Auto line height in Figma measures 1.25 (heights 40/32, 50/40, 55/44), used for `--pm-lh-heading`.
+
+**Amber and weights per frame:** `#E39A3B` confirmed on Home `2:32`, Login `9:49` and Registar `9:113` panels; the nav underline (`2:10`) is also `#E39A3B`. Mobile Login/Registar have no amber panel. Only weights 400, 600, 700, 800 appear in the file.
+
+**Not read / unconfirmed (kept at the previous app values):** mobile album card title/meta, mobile tab bar labels and FAB, Home footer text, mobile Home header logo (20 assumed from the mobile auth top bar), mobile nav buttons, desktop Registar form text (assumed equal to Login), Coleções and editor/viewer screens (not implemented), skeleton/error/empty states and the account menu (not in Figma).
